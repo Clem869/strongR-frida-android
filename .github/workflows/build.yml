@@ -116,6 +116,15 @@ jobs:
         cd frida
         git checkout ${{ needs.check_version.outputs.FRIDA_VERSION }}
         git submodule update --init --recursive
+    - name: Patch frida:rpc string
+      shell: bash
+      run: |
+        cd frida/subprojects/frida-core
+        find . -name "*.vala" -exec grep -l '"frida:rpc"' {} \; | while read f; do
+            sed -i 's/"frida:rpc"/((string) GLib.Base64.decode("ZnJpZGE6cnBj="))/g' "$f"
+            sed -i 's/"\\"frida:rpc\\""/((string) GLib.Base64.decode("ImZyaWRhOnJwYyI="))/g' "$f"
+          done
+          cd ../..
         for path in ../Patchs/strongR-frida/*
         do
           name=$(basename $path)
