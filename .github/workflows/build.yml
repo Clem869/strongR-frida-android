@@ -19,7 +19,7 @@ jobs:
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
-            core.setOutput('FRIDA_VERSION', '16.5.9');
+            core.setOutput('FRIDA_VERSION', '16.6.6');
       - name: Check release version
         id: checkReleaseVersion
         uses: actions/github-script@v3.1.0
@@ -115,12 +115,14 @@ jobs:
         for path in ../Patchs/strongR-frida/*
         do
           name=$(basename $path)
-          real=$(realpath $path)
-          echo "Apply patches in $real to frida/subprojects/$name"
+          echo "Apply patches in $path to frida/subprojects/$name"
           cd subprojects/$name
-          git am ../../../Patchs/strongR-frida/$name/*.patch
+          for p in ../../../Patchs/strongR-frida/$name/*.patch
+          do
+            echo "== $p"
+            sed -n '/^diff --git/,$p' "$p" | patch -p1 --forward --fuzz=3
+          done
           cd ../..
-          echo $i
         done
         cd ..
         
