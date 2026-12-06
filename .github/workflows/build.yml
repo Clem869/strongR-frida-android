@@ -195,6 +195,10 @@ jobs:
         else
           echo "::warning::src/embed-agent.sh introuvable - le renommage du symbole binaire frida_agent_main vers main pourrait etre incomplet sans ce hook"
         fi
+        grep -rlz 'case "WRTE":[[:space:]]*\n[[:space:]]*throw new Error.PROTOCOL ("Unexpected command");' --include="*.vala" . 2>/dev/null | while IFS= read -r -d '' f; do
+          perl -0pi -e 's/(case "WRTE":\s*\n\s*)throw new Error\.PROTOCOL \("Unexpected command"\);/$1break; \/\/throw new Error.PROTOCOL ("Unexpected command");/' "$f"
+          echo "Patched protocol_unexpected_command in: $f"
+        done
         git add -A
         git commit -m "Apply custom sed patches (frida:rpc, server dir, pipe_linjector, agent main symbol)"
         cd ../..
