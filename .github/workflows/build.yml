@@ -19,7 +19,14 @@ jobs:
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
-            core.setOutput('FRIDA_VERSION', '17.9.1');
+            const releaseResponse = await github.repos.getLatestRelease({
+              owner: 'frida',
+              repo: 'frida',
+            })
+            const {
+              data: { tag_name: ver }
+            } = releaseResponse;
+            core.setOutput('FRIDA_VERSION', ver);
       - name: Check release version
         id: checkReleaseVersion
         uses: actions/github-script@v3.1.0
@@ -77,7 +84,11 @@ jobs:
     - uses: actions/setup-node@v4
       with:
         node-version: 18
-        
+
+    - uses: fusion-engineering/setup-git-credentials@v2
+      with:
+        credentials: ${{secrets.GIT_CREDENTIALS}}
+
     - name: set up JDK 17
       uses: actions/setup-java@v3
       with:
@@ -108,21 +119,17 @@ jobs:
         git config --global user.email "${{ secrets.GIT_EMAIL }}"
         git clone ${{ secrets.PATCH_REPO }}
         export ANDROID_NDK_ROOT=${{ steps.setup-ndk.outputs.ndk-path }}
-        git clone https://github.com/frida/frida
+        git clone --recurse-submodules https://github.com/frida/frida
         cd frida
-        git checkout ${{ needs.check_version.outputs.FRIDA_VERSION }}
-        git submodule update --init --recursive
         for path in ../Patchs/strongR-frida/*
         do
           name=$(basename $path)
-          echo "Apply patches in $path to frida/subprojects/$name"
+          real=$(realpath $path)
+          echo "Apply patches in $real to frida/subprojects/$name"
           cd subprojects/$name
-          for p in ../../../Patchs/strongR-frida/$name/*.patch
-          do
-            echo "== $p"
-            sed -n '/^diff --git/,$p' "$p" | patch -p1 --forward --fuzz=3
-          done
+          git am ../../../Patchs/strongR-frida/$name/*.patch
           cd ../..
+          echo $i
         done
         cd ..
         
