@@ -94,10 +94,10 @@ jobs:
       with:
         ndk-version: r25b
     
-    - name: Set up Python 3.9
+    - name: Set up Python 3.11
       uses: actions/setup-python@v5.1.0
       with:
-        python-version: '3.9'
+        python-version: '3.11'
 
     - name: install dependencies
       run: |
