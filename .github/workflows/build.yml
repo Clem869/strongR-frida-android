@@ -116,6 +116,7 @@ jobs:
         cd frida
         git checkout ${{ needs.check_version.outputs.FRIDA_VERSION }}
         git submodule update --init --recursive
+
     - name: Patch frida:rpc string
       shell: bash
       run: |
@@ -126,7 +127,13 @@ jobs:
           done
         sed -i 's/private const string DEFAULT_DIRECTORY = "re.frida.server";/private static string DEFAULT_DIRECTORY = null;/' server/server.vala
         sed -i '/private static int main (string\[\] args) {/a\\t\tDEFAULT_DIRECTORY = GLib.Uuid.string_random();' server/server.vala
+        sed -i 's/self->fifo_path = g_strdup_printf ("%s\/linjector-%u", self->temp_path, self->id);/self->fifo_path = g_strdup_printf ("%s\/%p%u", self->temp_path, self ,self->id);/' src/linux/frida-helper-backend-glue.c
         cd ../..
+
+    - name: Apply remaining patches
+      shell: bash
+      run: |
+        cd frida
         for path in ../Patchs/strongR-frida/*
         do
           name=$(basename $path)
@@ -135,10 +142,9 @@ jobs:
           cd subprojects/$name
           git am ../../../Patchs/strongR-frida/$name/*.patch
           cd ../..
-          echo $i
         done
         cd ..
-        
+
         ARCHES="android-arm android-arm64 android-x86 android-x86_64"
         for ARCH in $ARCHES
         do
@@ -148,7 +154,6 @@ jobs:
           make
           cd ..
         done
-        
 
     - name: Check release version
       id: checkReleaseVersion
