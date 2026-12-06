@@ -117,17 +117,85 @@ jobs:
         git checkout ${{ needs.check_version.outputs.FRIDA_VERSION }}
         git submodule update --init --recursive
 
-    - name: Patch frida:rpc string
+    - name: Patch strings and symbols (frida:rpc, server directory, pipe_linjector, agent main symbol)
       shell: bash
       run: |
         cd frida/subprojects/frida-core
+
+        # --- frida:rpc ---
         find . -name "*.vala" -exec grep -l '"frida:rpc"' {} \; | while read f; do
             sed -i 's/"frida:rpc"/((string) GLib.Base64.decode("ZnJpZGE6cnBj="))/g' "$f"
             sed -i 's/"\\"frida:rpc\\""/((string) GLib.Base64.decode("ImZyaWRhOnJwYyI="))/g' "$f"
           done
+
+        # --- server directory (re.frida.server -> random UUID) ---
         sed -i 's/private const string DEFAULT_DIRECTORY = "re.frida.server";/private static string DEFAULT_DIRECTORY = null;/' server/server.vala
         sed -i '/private static int main (string\[\] args) {/a\\t\tDEFAULT_DIRECTORY = GLib.Uuid.string_random();' server/server.vala
+
+        # --- pipe_linjector (fifo path) ---
         sed -i 's/self->fifo_path = g_strdup_printf ("%s\/linjector-%u", self->temp_path, self->id);/self->fifo_path = g_strdup_printf ("%s\/%p%u", self->temp_path, self ,self->id);/' src/linux/frida-helper-backend-glue.c
+
+        # --- symbol_frida_agent_main: rename lookup string in source ---
+        sed -i 's/container.module.symbol ("frida_agent_main", out main_func_symbol)/container.module.symbol ("main", out main_func_symbol)/' src/agent-container.vala
+        sed -i 's/string entrypoint = "frida_agent_main";/string entrypoint = "main";/' src/linux/linux-host-session.vala
+        sed -i 's/qinjector.inject_library_resource (pid, agent_desc, "frida_agent_main",/qinjector.inject_library_resource (pid, agent_desc, "main",/' src/qnx/qnx-host-session.vala
+        sed -i 's/"frida_agent_main"/"main"/g' src/windows/windows-host-session.vala
+        if [ -f src/darwin/darwin-host-session.vala ]; then
+          sed -i 's/unowned string entrypoint = "frida_agent_main";/unowned string entrypoint = "main";/' src/darwin/darwin-host-session.vala
+        fi
+        if [ -f tests/test-agent.vala ]; then
+          sed -i 's/module.symbol ("frida_agent_main", out main_func_symbol)/module.symbol ("main", out main_func_symbol)/' tests/test-agent.vala
+        fi
+        if [ -f tests/test-injector.vala ]; then
+          sed -i 's/injector.inject_library_file (process.id, path, "frida_agent_main", data)/injector.inject_library_file (process.id, path, "main", data)/' tests/test-injector.vala
+        fi
+
+        # --- symbol_frida_agent_main: rename the ACTUAL exported symbol in the built binary ---
+        cat > src/anti-anti-frida.py << 'EOF'
+        import lief
+        import sys
+        import random
+        import os
+
+        if __name__ == "__main__":
+            input_file = sys.argv[1]
+            print(f"[*] Patch frida-agent: {input_file}")
+            random_name = "".join(random.sample("ABCDEFGHIJKLMNO", 5))
+            print(f"[*] Patch `frida` to `{random_name}``")
+
+            binary = lief.parse(input_file)
+
+            if not binary:
+                exit()
+
+            for symbol in binary.symbols:
+                if symbol.name == "frida_agent_main":
+                    symbol.name = "main"
+
+                if "frida" in symbol.name:
+                    symbol.name = symbol.name.replace("frida", random_name)
+
+                if "FRIDA" in symbol.name:
+                    symbol.name = symbol.name.replace("FRIDA", random_name)
+
+            binary.write(input_file)
+        EOF
+
+        if [ -f src/embed-agent.sh ]; then
+          if grep -q 'resource_config="\$8"' src/embed-agent.sh; then
+            sed -i '/resource_config="\$8"/a\\ncustom_script="$output_dir/../../../../frida-core/src/anti-anti-frida.py"' src/embed-agent.sh
+          else
+            echo "::warning::marqueur resource_config introuvable dans embed-agent.sh, insertion ignoree"
+          fi
+          if grep -q 'embedded_agents+=("\$embedded_agent")' src/embed-agent.sh; then
+            sed -i '/embedded_agents+=("\$embedded_agent")/i\\  if [ -f "$custom_script" ]; then\n    python3 "$custom_script" "$embedded_agent"\n  fi' src/embed-agent.sh
+          else
+            echo "::warning::marqueur embedded_agents+= introuvable dans embed-agent.sh, hook ignore"
+          fi
+        else
+          echo "::warning::src/embed-agent.sh introuvable - le renommage du symbole binaire frida_agent_main vers main pourrait etre incomplet sans ce hook"
+        fi
+
         cd ../..
 
     - name: Apply remaining patches
