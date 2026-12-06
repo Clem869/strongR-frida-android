@@ -19,7 +19,7 @@ jobs:
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
-            core.setOutput('FRIDA_VERSION', '16.6.6');
+            core.setOutput('FRIDA_VERSION', '17.9.1');
       - name: Check release version
         id: checkReleaseVersion
         uses: actions/github-script@v3.1.0
