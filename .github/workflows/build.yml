@@ -195,7 +195,8 @@ jobs:
         else
           echo "::warning::src/embed-agent.sh introuvable - le renommage du symbole binaire frida_agent_main vers main pourrait etre incomplet sans ce hook"
         fi
-
+        git add -A
+        git commit -m "Apply custom sed patches (frida:rpc, server dir, pipe_linjector, agent main symbol)"
         cd ../..
 
     - name: Apply remaining patches
