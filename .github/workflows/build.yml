@@ -202,7 +202,7 @@ jobs:
         echo "Verification: recherche du motif residuel..."
         grep -rn 'throw new Error.PROTOCOL ("Unexpected command");' --include="*.vala" . || echo "Aucune occurrence residuelle trouvee (bon signe)"
         git add -A
-        git commit -m "Apply custom sed patches (frida:rpc, server dir, pipe_linjector, agent main symbol)"
+        git commit -m "Apply custom sed patches (frida:rpc, server dir, pipe_linjector, agent main symbol)" || echo "Rien a committer ou erreur de commit - a verifier"
         cd ../..
 
     - name: Apply remaining patches
