@@ -199,6 +199,8 @@ jobs:
           perl -0pi -e 's/(case "WRTE":\s*\n\s*)throw new Error\.PROTOCOL \("Unexpected command"\);/$1break; \/\/throw new Error.PROTOCOL ("Unexpected command");/' "$f"
           echo "Patched protocol_unexpected_command in: $f"
         done
+        echo "Verification: recherche du motif residuel..."
+        grep -rn 'throw new Error.PROTOCOL ("Unexpected command");' --include="*.vala" . || echo "Aucune occurrence residuelle trouvee (bon signe)"
         git add -A
         git commit -m "Apply custom sed patches (frida:rpc, server dir, pipe_linjector, agent main symbol)"
         cd ../..
